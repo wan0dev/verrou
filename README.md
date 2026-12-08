@@ -268,6 +268,14 @@ overwritten).
 
 ```sh
 cargo test --workspace          # Rust core, bridge, CLI
+scripts/build-desktop.sh        # the one to build with every time: app (with the
+                                # browser extension) compiled, installed in
+                                # /Applications, build files removed
+```
+
+To work on the app in Xcode instead (build files kept):
+
+```sh
 scripts/build-apple.sh          # Rust library + Swift bindings
 (cd apple && xcodegen generate && open Verrou.xcodeproj)
 ```

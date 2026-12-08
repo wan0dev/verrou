@@ -341,6 +341,9 @@ apple/
                 VaultAccess, errors), UI (theme, labels, common views), Generated
                 (Swift bindings, not versioned)
 scripts/
+  build-desktop.sh   the one to build with every time: compiles the app (Mac and
+                     browser extension), installs it in /Applications, then removes
+                     every build file (KEEP_BUILD=1 keeps them)
   build-apple.sh     Rust core → VerrouFFI.xcframework (macOS, iPhone, Simulator) + Swift bindings
   install-macos.sh   Release build, signed locally, copied to /Applications
   install-ios.sh     iPhone Release build, signed with your team, installed over USB/Wi-Fi
@@ -697,8 +700,16 @@ in [`docs/media/ios-autofill.mp4`](media/ios-autofill.mp4).
 
 ```sh
 brew install xcodegen
-scripts/install-macos.sh
+scripts/build-desktop.sh
 ```
+
+Build with `scripts/build-desktop.sh` every time: it compiles the app (Mac and
+browser extension), installs it in `/Applications`, then removes every build
+file (`target/`, the generated Xcode project…) — none of it is needed once the
+app is installed, and it is all several gigabytes. `scripts/build-desktop.sh
+none` builds without installing, `KEEP_BUILD=1` keeps the build files (to open
+them in Xcode; `scripts/install-macos.sh` does the same build without the
+cleanup).
 
 The app is signed locally ("ad hoc"): no Apple developer account is needed,
 and it only runs on the Mac that built it. On first launch, enter the server
