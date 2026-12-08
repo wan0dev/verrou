@@ -42,8 +42,12 @@ const ATTESTED_DATA: u8 = 0x40;
 /// (`none` attestation).
 const AAGUID: [u8; 16] = [0; 16];
 
-/// Maximum lengths accepted from a page.
-const MAX_CHALLENGE: usize = 1024;
+/// Maximum challenge length accepted from a page. The spec sets no upper
+/// bound for challenges (Google sends over 1024 bytes at sign-in; the
+/// challenge only feeds the signed hash), so this cap just keeps a page
+/// from pushing unbounded data through the bridge.
+const MAX_CHALLENGE: usize = 64 * 1024;
+/// Maximum user identifier length accepted from a page.
 const MAX_USER_ID: usize = 64;
 
 /// A vault passkey, decrypted. `key`: the PKCS#8 private key in
@@ -193,8 +197,11 @@ fn client_data(kind: &str, challenge: &[u8], origin: &str) -> Vec<u8> {
 }
 
 fn check_challenge(challenge: &[u8]) -> Result<(), PasskeyError> {
-    if challenge.len() < 16 || challenge.len() > MAX_CHALLENGE {
-        return Err(PasskeyError::BadRequest("challenge missing or too long"));
+    if challenge.len() < 16 {
+        return Err(PasskeyError::BadRequest("challenge missing or too short"));
+    }
+    if challenge.len() > MAX_CHALLENGE {
+        return Err(PasskeyError::BadRequest("challenge too long"));
     }
     Ok(())
 }
@@ -958,6 +965,52 @@ mod tests {
                     page_url: "https://github.com/",
                     rp_id: None,
                     challenge: &[1; 4],
+                    user_verified: false,
+                },
+            )
+            .is_err()
+        );
+    }
+
+    /// Challenges over 1024 bytes (Google sends those at sign-in) sign:
+    /// the spec sets no upper bound. Past `MAX_CHALLENGE`, still refused.
+    #[test]
+    fn long_challenges_sign_until_the_cap() {
+        let long = vec![9u8; 2048];
+        let req = RegistrationRequest {
+            challenge: &long,
+            ..request("https://github.com/", None)
+        };
+        let (passkey, registration) = register(&req, "x", 0, &mut rng()).unwrap();
+        let client: serde_json::Value =
+            serde_json::from_slice(&registration.client_data_json).unwrap();
+        assert_eq!(client["challenge"], b64url(&long));
+
+        let assertion = assert(
+            &passkey,
+            &AssertionRequest {
+                page_url: "https://github.com/login",
+                rp_id: None,
+                challenge: &long,
+                user_verified: false,
+            },
+        )
+        .unwrap();
+        verify(
+            &registration.public_key,
+            &assertion.authenticator_data,
+            &assertion.client_data_json,
+            &assertion.signature,
+        );
+        let mut over = long;
+        over.resize(MAX_CHALLENGE + 1, 0);
+        assert!(
+            assert(
+                &passkey,
+                &AssertionRequest {
+                    page_url: "https://github.com/",
+                    rp_id: None,
+                    challenge: &over,
                     user_verified: false,
                 },
             )

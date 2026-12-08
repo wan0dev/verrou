@@ -18,6 +18,9 @@ tagging (docs/RELEASING.md).
   by itself, instead of waiting for a click on *Unlock*. A page that merely
   loads never raises the prompt. A prompt the user cancels brings the button
   back at once, and two asks share one prompt.
+- Signing in to Google (Gmail) no longer fails with *invalid passkey
+  request*: Verrou took at most 1024 bytes of challenge, where the browser
+  sets no limit and Google sends more. The cap becomes 64 KiB.
 
 **Terminal**
 - `verrou` learns the outcome of the unlock it asked for: a refusal says so

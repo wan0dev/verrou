@@ -9,6 +9,12 @@
 const str = (value, max = 4096) => (typeof value === "string" && value ? value.slice(0, max) : null);
 const strings = (list) => (Array.isArray(list) ? list.filter((v) => typeof v === "string").slice(0, 64) : []);
 
+// The challenge only feeds the signed hash, so its length is free (Google
+// sends over 1024 bytes at sign-in). Verrou caps it at 64 KiB; this limit,
+// above the base64 of that cap, only keeps a page from pushing an
+// unbounded string — never truncates what Verrou would sign.
+const challengeOf = (value) => str(value, 96 * 1024);
+
 // Inputs of the PRF extension (base64url), or null.
 function prfValues(values) {
   const first = str(values?.first, 2048);
@@ -39,13 +45,13 @@ export function passkeyCommand(message, url) {
     case "passkeyGet":
       return {
         cmd: "passkey_get", url, rp_id, item: str(message.item), credential: str(message.credential),
-        challenge: str(message.challenge), uv: Boolean(message.uv), prf: prfRequest(message.prf),
+        challenge: challengeOf(message.challenge), uv: Boolean(message.uv), prf: prfRequest(message.prf),
       };
     case "passkeyCreate":
       return {
         cmd: "passkey_create", url, rp_id, rp_name: str(message.rp_name, 256),
         user_id: str(message.user_id), user_name: str(message.user_name, 256),
-        user_display_name: str(message.user_display_name, 256), challenge: str(message.challenge),
+        user_display_name: str(message.user_display_name, 256), challenge: challengeOf(message.challenge),
         algorithms: Array.isArray(message.algorithms) ? message.algorithms.filter(Number.isInteger).slice(0, 16) : [],
         exclude: strings(message.exclude), uv: Boolean(message.uv), attestation: str(message.attestation, 32),
         item: str(message.item), prf: prfRequest(message.prf),
